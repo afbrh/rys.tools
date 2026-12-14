@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>if(location.protocol==="http:"&&location.hostname==="rys.tools")location.replace("https://rys.tools"+location.pathname+location.search+location.hash);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Cards</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root {
+    color-scheme:dark;
+    --bg:#222224; --card:#2e2e31; --ink:#d6d6d9; --muted:#9b9ba1; --line:#45454a;
+    --accent:#6a6a72; --hide:#262628;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#000; color:var(--ink);
+    font:16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  [hidden] { display:none !important; }
+  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); padding:8px 16px 10px; }
+  .wrap { max-width:960px; margin:0 auto; }
+  h1 { font-size:16px; margin:0; font-weight:600; }
+  .titlebar { display:flex; align-items:center; gap:10px; }
+  button { font:inherit; font-size:13px; padding:6px 12px; border-radius:8px; cursor:pointer; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  button:hover { border-color:var(--accent); }
+  main { padding:16px; }
+
+  .tools { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .tools input { flex:1; min-width:0; font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:var(--bg); color:var(--ink); }
+  .count { font-size:13px; color:var(--muted); white-space:nowrap; }
+
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th { text-align:left; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:var(--bg); padding:9px 12px; border-bottom:1px solid var(--line); }
+  td { padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td.name { font-weight:600; }
+  th.sent, td.sent { width:56px; text-align:center; }
+  td.sent input { width:18px; height:18px; accent-color:var(--accent); cursor:pointer; }
+  .note { color:var(--muted); font-size:12px; margin:12px 0 0; }
+
+  /* phones: each family becomes its own block */
+  @media (max-width:640px) {
+    table, tbody, tr, td { display:block; }
+    thead { display:none; }
+    tr { position:relative; padding:10px 52px 10px 14px; border-bottom:1px solid var(--line); }
+    tr:last-child { border-bottom:0; }
+    td, th.sent, td.sent { border:0; padding:0; width:auto; text-align:left; }
+    td.city, td.state, td.zip { display:inline; color:var(--muted); }
+    td.street { color:var(--muted); }
+    td.city::after { content:", "; }
+    td.state::after { content:" "; }
+    td.sent { position:absolute; right:14px; top:12px; }
+  }
+
+  /* slide-out menu */
+  .menu-btn { width:34px; height:34px; padding:0; flex:none; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .menu-btn span { display:block; width:16px; height:2px; border-radius:1px; background:var(--ink); }
+  .side-overlay { position:fixed; inset:0; background:rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:200; }
+  .side-menu { position:fixed; top:0; left:0; bottom:0; width:260px; max-width:80vw; padding:20px 14px; background:var(--card); border-right:1px solid var(--line); transform:translateX(-100%); visibility:hidden; transition:transform .25s ease, visibility 0s linear .25s; z-index:201; }
+  body.menu-open .side-overlay { opacity:1; pointer-events:auto; }
+  body.menu-open .side-menu { transform:none; visibility:visible; transition-delay:0s; }
+  .side-title { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 8px 12px; }
+  .side-link { display:block; padding:11px 12px; border-radius:8px; color:var(--ink); text-decoration:none; font-size:16px; font-weight:600; }
+  .side-link:hover { background:var(--bg); }
+  .side-link[aria-current="page"] { background:var(--hide); }
+  .side-signout { position:absolute; left:14px; right:14px; bottom:18px; background:none; border:0; padding:8px 0; text-align:left; color:#c0392b; opacity:.85; }
+  .side-signout:hover { opacity:1; text-decoration:underline; }
+
+  /* sign-in screen */
+  body.locked > *:not(#splash) { display:none !important; }
+  #splash { display:none; }
+  body.locked #splash { display:flex; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  #splash p { margin:0; color:var(--muted); font-size:15px; }
+  #splash button { margin-top:6px; font-weight:600; font-size:16px; padding:12px 26px; border-radius:10px; }
+  #splash small { margin-top:18px; font-size:12px; color:var(--muted); }
+  #splash a { color:var(--muted); }
+
+  @media print { header, .tools, .note, .side-menu, .side-overlay, th.sent, td.sent { display:none !important; } body { background:#fff; color:#000; } table { background:#fff; } }
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>try{localStorage.setItem("rys_last_app","cards")}catch(e){}</script>
+</head>
+<body class="locked">
+<div id="splash"><p id="splash-msg">Sign in to continue.</p><button type="button" id="splash-btn">Sign in with Google</button><small>Ry's Tools &middot; <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a></small></div>
+
+<div class="side-overlay" id="side-overlay"></div>
+<nav class="side-menu" id="side-menu" aria-label="Tools">
+  <div class="side-title">Ry's Tools</div>
+  <a class="side-link" href="budget.html">Budget</a>
+  <a class="side-link" href="seasonal.html">Seasonal</a>
+  <a class="side-link" href="maintenance.html">Maintenance</a>
+  <a class="side-link" href="cards.html" aria-current="page">Christmas Cards</a>
+  <button type="button" class="side-signout" id="side-signout">Sign out</button>
+</nav>
+<header><div class="wrap">
+  <div class="titlebar"><button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="side-menu"><span></span><span></span><span></span></button><h1>Christmas Cards</h1></div>
+</div></header>
+<main><div class="wrap">
+  <div class="tools">
+    <input type="search" placeholder="Search names or towns" aria-label="Search">
+    <span class="count">3 households</span>
+    <button type="button">+ Add</button>
+  </div>
+  <table>
+    <thead><tr><th>Name on envelope</th><th>Street</th><th>City</th><th>State</th><th>ZIP</th><th class="sent">Sent</th></tr></thead>
+    <tbody>
+      <!-- Sample rows only. Real addresses must never be written into this file: the site's code is public. -->
+      <tr><td class="name">The Sample Family</td><td class="street">123 Example Street</td><td class="city">Anytown</td><td class="state">OH</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
+      <tr><td class="name">Pat &amp; Jordan Placeholder</td><td class="street">45 Test Avenue, Apt 2</td><td class="city">Springfield</td><td class="state">IL</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
+      <tr><td class="name">Grandma Demo</td><td class="street">PO Box 0</td><td class="city">Lakeview</td><td class="state">MI</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
+    </tbody>
+  </table>
+  <p class="note">Sample layout: the rows are made up, and nothing on this page is saved yet.</p>
+</div></main>
+
+<script>
+(function () {
+  var CLIENT_ID = "575902569700-4l05lkmf0kbrgq5kdr58canigcvafv3j.apps.googleusercontent.com";
+  // Same scopes as the other tools, because they all share one saved sign-in.
+  var SCOPE = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email";
+  var API = "https://script.google.com/macros/s/AKfycbxZEStK6QE1yp8kf9wHSoqKPqu6bBRkn00jYri3EXq3JV3LLP7b8sX-RzHe1YTyMbC0bg/exec";
+  var KEY = "munny_google_token";
+  function el(id) { return document.getElementById(id); }
+  var msg = el("splash-msg"), btn = el("splash-btn");
+
+  function saved() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && s.access_token && s.expires_at > Date.now() ? s.access_token : ""; }
+    catch (e) { return ""; }
+  }
+  function lock(text, label) {
+    document.body.classList.add("locked");
+    msg.textContent = text; btn.textContent = label || "Sign in with Google"; btn.hidden = label === null;
+  }
+  // This page is for the owner only; the script decides who that is.
+  function check() {
+    var t = saved();
+    if (!t) return lock("Sign in to continue.");
+    lock("Checking access…", null);
+    var ac = new AbortController(); setTimeout(function () { ac.abort(); }, 15000);
+    fetch(API, { signal: ac.signal, method: "POST", cache: "no-store", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: t, action: "whoami" }) })
+      .then(function (r) { return r.json(); })
+      .then(function (out) {
+        if (out && out.ok && out.owner) { document.body.classList.remove("locked"); return; }
+        if (out && (out.ok || out.error === "forbidden")) {
+          try { localStorage.removeItem("rys_last_app"); } catch (e) {}
+          return lock("Access denied.", "Try a different account");
+        }
+        if (out && out.error === "unauthenticated") { try { localStorage.removeItem(KEY); } catch (e) {} return lock("Sign in to continue."); }
+        lock("Couldn’t check access.", "Try again");
+      })
+      .catch(function () { lock("Couldn’t reach the server.", "Try again"); });
+  }
+  btn.addEventListener("click", function () {
+    if (btn.textContent === "Try again") return check();
+    if (!(window.google && google.accounts && google.accounts.oauth2)) { msg.textContent = "Google sign-in didn’t load. Check your connection and reload."; return; }
+    msg.textContent = "Opening Google sign-in…";
+    google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: SCOPE,
+      prompt: btn.textContent === "Try a different account" ? "select_account" : "",
+      callback: function (r) {
+        if (!r || !r.access_token) { msg.textContent = "Sign-in didn’t finish."; return; }
+        try { localStorage.setItem(KEY, JSON.stringify({ access_token: r.access_token, expires_at: Date.now() + (Number(r.expires_in) || 3600) * 1000 })); localStorage.removeItem("rys_signed_out"); localStorage.setItem("rys_last_app", "cards"); } catch (e) {}
+        check();
+      },
+      error_callback: function (e) { msg.textContent = e && e.type === "popup_failed_to_open" ? "Your browser blocked the sign-in window. Allow pop-ups and try again." : "Sign-in didn’t finish."; }
+    }).requestAccessToken();
+  });
+
+  function menu(open) { document.body.classList.toggle("menu-open", open); el("menu-btn").setAttribute("aria-expanded", String(open)); }
+  el("menu-btn").addEventListener("click", function () { menu(true); });
+  el("side-overlay").addEventListener("click", function () { menu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") menu(false); });
+  el("side-signout").addEventListener("click", function () {
+    var t = saved();
+    try { localStorage.setItem("rys_signed_out", "1"); localStorage.removeItem(KEY); } catch (e) {}
+    try { if (t && window.google) google.accounts.oauth2.revoke(t, function () {}); } catch (e) {}
+    setTimeout(function () { location.reload(); }, 150);
+  });
+  check();
+})();
+</script>
+</body>
+</html>

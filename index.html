@@ -15,7 +15,7 @@
 <script>
 // Send people to the tool they used last; first-time visitors go to Maintenance.
 (function () {
-  var APPS = ["maintenance", "budget", "seasonal"], last = "";
+  var APPS = ["maintenance", "budget", "seasonal", "cards"], last = "";
   try { last = localStorage.getItem("rys_last_app") || ""; } catch (e) {}
   var app = APPS.indexOf(last) > -1 ? last : "maintenance";
   location.replace(app + ".html" + location.search + location.hash);
@@ -25,7 +25,7 @@
 <body>
 <main>
   <p>Opening your tool&hellip;</p>
-  <nav><a href="maintenance.html">Maintenance</a><a href="seasonal.html">Seasonal</a><a href="budget.html">Budget</a></nav>
+  <nav><a href="maintenance.html">Maintenance</a><a href="seasonal.html">Seasonal</a><a href="budget.html">Budget</a><a href="cards.html">Christmas Cards</a></nav>
 </main>
 </body>
 </html>
