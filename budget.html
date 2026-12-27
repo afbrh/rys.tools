@@ -101,12 +101,22 @@ body.menu-open .side-menu { transform: none; visibility: visible; transition-del
     #app-content .tab-panel .row { background: var(--card); border: 1px solid var(--paper-line); border-radius: 10px; padding: 10px 14px; margin: 0 0 6px; }
     #app-content .tab-panel .row.locked { background: var(--gold-bg); border-color: #4a4636; margin: 0 0 6px; padding: 10px 14px; }
     #app-content .tab-panel .add-row-btn { margin-left: 0; }
+    #app-content #tab-subscriptions .section { margin-bottom: 0; }
+    #app-content #budget-table-root .add-row-btn { margin-top: 6px; }
   }
 
   /* Wide screens: Income across the top, the expense sections in two columns. */
   @media screen and (min-width: 760px) {
     #app-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
     #app-content #tab-income { grid-column: 1 / -1; }
+    /* Housing | Car, Food | Utilities, Savings | Subscriptions */
+    #app-content #tab-income { order: 0; }
+    #app-content #tab-housing { order: 1; }
+    #app-content #tab-car { order: 2; }
+    #app-content #tab-food { order: 3; }
+    #app-content #tab-utilities { order: 4; }
+    #app-content #tab-savings { order: 5; }
+    #app-content #tab-subscriptions { order: 6; }
   }
 
   .save-bar { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
@@ -782,20 +792,13 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
   </div>
 
   <div id="tab-subscriptions" class="tab-panel">
-    <h2 class="card-title">Subscriptions</h2>
+    <h2 class="card-title">Subscriptions/Other</h2>
     <div class="page">
       <div class="table-scroll">
         <div id="subscriptions-table-root"></div>
-      </div>
-
-    </div>
-  </div>
-  <div id="tab-budget" class="tab-panel">
-    <h2 class="card-title">Other expenses</h2>
-    <div class="page">
-      <div class="table-scroll">
         <div id="budget-table-root"></div>
       </div>
+
     </div>
   </div>
   </div>
@@ -954,7 +957,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       const labelInput = document.createElement('input');
       labelInput.className = 'row-name';
       labelInput.type = 'text';
-      labelInput.placeholder = 'Expense name';
+      labelInput.placeholder = 'Name';
       labelInput.value = rowData.label || '';
       labelInput.addEventListener('input', e => { rowData.label = e.target.value; });
       label.appendChild(labelInput);
@@ -999,7 +1002,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
       const addRowBtn = document.createElement('button');
       addRowBtn.className = 'add-row-btn';
-      addRowBtn.textContent = '+ Add expense';
+      addRowBtn.textContent = '+ Add';
       addRowBtn.onclick = () => addCustomRow();
       root.appendChild(addRowBtn);
 
@@ -1020,7 +1023,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
           expenseTotal += v;
           otherTotal += v;
         });
-        setCardTotal('budget', otherTotal);
+        setCardTotal('subscriptions', ((lockedAmounts.subscriptions && lockedAmounts.subscriptions[scenario.id]) || 0) + otherTotal);
         const net = incomeAmount - expenseTotal;
         const set = (id, text, color) => {
           const e = document.getElementById(id + scenario.id);
@@ -1800,13 +1803,6 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       recalculateAll();
     }
 
-    function addSubscriptionRow(label) {
-      const id = 'r' + (nextRowId++);
-      rows.push({ id, label: label || '' });
-      ScenarioRegistry.list().forEach(s => { valuesByScenario[s.id][id] = ''; });
-      render();
-    }
-
     function removeSubscriptionRow(rowId) {
       rows = rows.filter(r => r.id !== rowId);
       Object.keys(valuesByScenario).forEach(sid => { delete valuesByScenario[sid][rowId]; });
@@ -1819,7 +1815,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       const labelInput = document.createElement('input');
       labelInput.className = 'row-name';
       labelInput.type = 'text';
-      labelInput.placeholder = 'Subscription name';
+      labelInput.placeholder = 'Name';
       labelInput.value = rowData.label || '';
       labelInput.addEventListener('input', e => { rowData.label = e.target.value; });
       label.appendChild(labelInput);
@@ -1863,12 +1859,6 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       rows.forEach(r => section.appendChild(buildInputRow(r)));
       root.appendChild(section);
 
-      const addRowBtn = document.createElement('button');
-      addRowBtn.className = 'add-row-btn';
-      addRowBtn.textContent = '+ Add subscription';
-      addRowBtn.onclick = () => addSubscriptionRow();
-      root.appendChild(addRowBtn);
-
       recalculateAll();
       sizeAllCurrencyInputs();
     }
@@ -1878,7 +1868,6 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
         const values = valuesByScenario[scenario.id];
         let total = 0;
         rows.forEach(r => { total += parseFloat(values[r.id]) || 0; });
-        setCardTotal('subscriptions', total);
         BudgetApp.setLockedAmount('subscriptions', scenario.id, total);
       });
     }
