@@ -816,12 +816,14 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
   });
 
   // Each expense card shows its monthly total right-justified in its title bar.
-  function setCardTotal(tab, amount) {
+  // Savings also passes its yearly total, shown in parentheses left of the monthly one.
+  function setCardTotal(tab, amount, yearly) {
     const h = document.querySelector('#tab-' + tab + ' .card-title');
     if (!h) return;
     let t = h.querySelector('.card-total');
     if (!t) { t = document.createElement('span'); t.className = 'card-total' + (tab === 'income' ? ' income' : ''); h.appendChild(t); }
-    t.textContent = '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    t.textContent = (yearly === undefined ? '' : '(' + money(yearly) + ') ') + money(amount);
   }
 
   /* ================= Single-budget registry ================= */
@@ -1713,23 +1715,6 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       return row;
     }
 
-    function buildOutputRow(label, idPrefix) {
-      const row = el('div', 'row flex-row');
-      row.appendChild(el('div', 'row-label', '<span class="field-label">' + label + '</span>'));
-      const values = el('div', 'row-values');
-      ScenarioRegistry.list().forEach(scenario => {
-        const cell = el('div', 'value-cell');
-        const span = document.createElement('span');
-        span.className = 'value-text';
-        span.id = idPrefix + '-' + scenario.id;
-        span.textContent = '$0';
-        cell.appendChild(span);
-        values.appendChild(cell);
-      });
-      row.appendChild(values);
-      return row;
-    }
-
     function render() {
       const root = document.getElementById('savings-table-root');
       root.innerHTML = '';
@@ -1737,10 +1722,6 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       const section = el('div', 'section');
       SAVINGS_FIELDS.forEach(f => section.appendChild(buildInputRow(f)));
       root.appendChild(section);
-
-      const totalsBlock = el('div', 'summary-block');
-      totalsBlock.appendChild(buildOutputRow('Total yearly goal', 'savings-yearly'));
-      root.appendChild(totalsBlock);
 
       recalculateAll();
       sizeAllCurrencyInputs();
@@ -1753,9 +1734,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
         SAVINGS_FIELDS.forEach(f => { yearlyTotal += parseFloat(v[f.key]) || 0; });
         const monthlyTotal = yearlyTotal / 12;
 
-        const yearlyEl = document.getElementById('savings-yearly-' + scenario.id);
-        if (yearlyEl) yearlyEl.textContent = currency(yearlyTotal);
-        setCardTotal('savings', monthlyTotal);
+        setCardTotal('savings', monthlyTotal, yearlyTotal);
 
         BudgetApp.setLockedAmount('savings', scenario.id, monthlyTotal);
       });
