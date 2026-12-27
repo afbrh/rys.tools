@@ -36,6 +36,17 @@
   th.sent, td.sent { width:56px; text-align:center; }
   td.sent input { width:18px; height:18px; accent-color:var(--accent); cursor:pointer; }
   .note { color:var(--muted); font-size:12px; margin:12px 0 0; }
+  .note.err { color:#e0765f; }
+  tr.row { cursor:pointer; }
+  .empty { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; text-align:center; color:var(--muted); font-size:14px; }
+  .empty button { margin-top:12px; }
+  form.edit { display:grid; grid-template-columns:2fr 1fr 1fr; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  form.edit label { display:flex; flex-direction:column; gap:3px; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); min-width:0; }
+  form.edit label.wide { grid-column:1/-1; }
+  form.edit input { width:100%; font:inherit; font-size:16px; text-transform:none; letter-spacing:0; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  form.edit .acts { grid-column:1/-1; display:flex; gap:8px; }
+  form.edit .del { margin-left:auto; color:#e5604b; border-color:#e5604b; }
+  @media (max-width:560px) { form.edit { grid-template-columns:1fr 1fr; } }
 
   /* phones: each family becomes its own block */
   @media (max-width:640px) {
@@ -49,6 +60,8 @@
     td.city::after { content:", "; }
     td.state::after { content:" "; }
     td.sent { position:absolute; right:14px; top:12px; }
+    td.state:empty, td.zip:empty, td.street:empty { display:none; }
+    td.state:empty::after { content:""; }
   }
 
   /* slide-out menu */
@@ -74,7 +87,7 @@
   #splash small { margin-top:18px; font-size:12px; color:var(--muted); }
   #splash a { color:var(--muted); }
 
-  @media print { header, .tools, .note, .side-menu, .side-overlay, th.sent, td.sent { display:none !important; } body { background:#fff; color:#000; } table { background:#fff; } }
+  @media print { header, .tools, .note, #editor, .side-menu, .side-overlay, th.sent, td.sent { display:none !important; } body { background:#fff; color:#000; } table { background:#fff; } }
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>try{localStorage.setItem("rys_last_app","cards")}catch(e){}</script>
@@ -96,20 +109,13 @@
 </div></header>
 <main><div class="wrap">
   <div class="tools">
-    <input type="search" placeholder="Search names or towns" aria-label="Search">
-    <span class="count">3 households</span>
-    <button type="button">+ Add</button>
+    <input type="search" id="search" placeholder="Search names or towns" aria-label="Search">
+    <span class="count" id="count"></span>
+    <button type="button" id="add" disabled>+ Add</button>
   </div>
-  <table>
-    <thead><tr><th>Name on envelope</th><th>Street</th><th>City</th><th>State</th><th>ZIP</th><th class="sent">Sent</th></tr></thead>
-    <tbody>
-      <!-- Sample rows only. Real addresses must never be written into this file: the site's code is public. -->
-      <tr><td class="name">The Sample Family</td><td class="street">123 Example Street</td><td class="city">Anytown</td><td class="state">OH</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
-      <tr><td class="name">Pat &amp; Jordan Placeholder</td><td class="street">45 Test Avenue, Apt 2</td><td class="city">Springfield</td><td class="state">IL</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
-      <tr><td class="name">Grandma Demo</td><td class="street">PO Box 0</td><td class="city">Lakeview</td><td class="state">MI</td><td class="zip">00000</td><td class="sent"><input type="checkbox" aria-label="Card sent"></td></tr>
-    </tbody>
-  </table>
-  <p class="note">Sample layout: the rows are made up, and nothing on this page is saved yet.</p>
+  <div id="editor"></div>
+  <div id="list"><div class="empty">Loading your list…</div></div>
+  <p class="note" id="status" role="status"></p>
 </div></main>
 
 <script>
@@ -139,7 +145,7 @@
     fetch(API, { signal: ac.signal, method: "POST", cache: "no-store", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: t, action: "whoami" }) })
       .then(function (r) { return r.json(); })
       .then(function (out) {
-        if (out && out.ok && out.owner) { document.body.classList.remove("locked"); return; }
+        if (out && out.ok && out.owner) { document.body.classList.remove("locked"); start(); return; }
         if (out && (out.ok || out.error === "forbidden")) {
           try { localStorage.removeItem("rys_last_app"); } catch (e) {}
           return lock("Access denied.", "Try a different account");
@@ -149,6 +155,117 @@
       })
       .catch(function () { lock("Couldn’t reach the server.", "Try again"); });
   }
+  /* ---------- the list, kept in one file in your own Google Drive ---------- */
+  var FILE = "rys-christmas-cards.json", FILES = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files";
+  var cards = [], fileId = "", loaded = false, dirty = false, saving = false, editing = null;
+
+  function status(text, bad) { el("status").textContent = text; el("status").className = bad ? "note err" : "note"; }
+  function drive(url, opts) {
+    opts = opts || {}; opts.cache = "no-store";
+    opts.headers = Object.assign({ Authorization: "Bearer " + saved() }, opts.headers || {});
+    return fetch(url, opts).then(function (r) {
+      if (r.status === 401) { try { localStorage.removeItem(KEY); } catch (e) {} lock("Sign in again to continue."); }
+      if (!r.ok) throw new Error("Drive " + r.status);
+      return r.json();
+    });
+  }
+  function load() {
+    var q = encodeURIComponent("name='" + FILE + "' and trashed=false");
+    return drive(FILES + "?q=" + q + "&orderBy=createdTime&fields=files(id)").then(function (l) {
+      fileId = l.files && l.files[0] ? l.files[0].id : "";
+      return fileId ? drive(FILES + "/" + fileId + "?alt=media") : { cards: [] };
+    }).then(function (d) {
+      if (!d || !Array.isArray(d.cards)) throw new Error("unreadable file");
+      if (dirty || editing) return;
+      cards = d.cards; loaded = true; el("add").disabled = false; status(""); render();
+    });
+  }
+  function start() {
+    if (dirty) return save();
+    load().catch(function () {
+      if (!loaded) el("list").innerHTML = '<div class="empty">Couldn’t load your list from Google Drive. Reload to try again.</div>';
+    });
+  }
+  function write() {
+    var body = JSON.stringify({ cards: cards });
+    if (fileId) return drive(UP + "/" + fileId + "?uploadType=media", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: body });
+    var b = "cards" + Date.now();
+    var multi = "--" + b + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify({ name: FILE }) + "\r\n--" + b + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + b + "--";
+    return drive(UP + "?uploadType=multipart", { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body: multi }).then(function (f) { fileId = f.id; });
+  }
+  // One save at a time; a change made while saving is saved right after.
+  function save() {
+    dirty = true;
+    if (saving) return;
+    saving = true; dirty = false; status("Saving…");
+    write().then(function () { saving = false; if (dirty) return save(); status("Saved to your Google Drive."); })
+      .catch(function () { saving = false; dirty = true; status("Not saved. Change something or reload to try again.", true); });
+  }
+  window.addEventListener("beforeunload", function (e) { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && loaded && !dirty && !saving && !editing && !document.body.classList.contains("locked")) load().catch(function () {});
+  });
+
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function render() {
+    var q = el("search").value.trim().toLowerCase();
+    var shown = cards.filter(function (c) { return !q || [c.name, c.street, c.city, c.state, c.zip, c.country].join(" ").toLowerCase().indexOf(q) > -1; });
+    var sent = cards.filter(function (c) { return c.sent; }).length;
+    el("count").textContent = cards.length + " households · " + sent + " sent";
+    if (!cards.length) {
+      el("list").innerHTML = '<div class="empty">Your list is empty.<br><button type="button" id="import-btn">Load import file</button><input type="file" id="import-file" accept=".json,application/json" hidden></div>';
+      return;
+    }
+    if (!shown.length) { el("list").innerHTML = '<div class="empty">No matches.</div>'; return; }
+    el("list").innerHTML = '<table><thead><tr><th>Name on envelope</th><th>Street</th><th>City</th><th>State</th><th>ZIP</th><th class="sent">Sent</th></tr></thead><tbody>' + shown.map(function (c) {
+      return '<tr class="row" data-id="' + esc(c.id) + '"><td class="name">' + esc(c.name) + '</td><td class="street">' + esc(c.street) + '</td><td class="city">' + esc(c.city + (c.country ? ", " + c.country : "")) + '</td><td class="state">' + esc(c.state) + '</td><td class="zip">' + esc(c.zip) + '</td><td class="sent"><input type="checkbox" aria-label="Card sent to ' + esc(c.name) + '"' + (c.sent ? " checked" : "") + '></td></tr>';
+    }).join("") + "</tbody></table>";
+  }
+  var FIELDS = [["name", "Name on envelope", "wide"], ["street", "Street", "wide"], ["city", "City"], ["state", "State"], ["zip", "ZIP"], ["country", "Country (if not US)", "wide"]];
+  function edit(c) {
+    editing = c || { id: "" };
+    el("editor").innerHTML = '<form class="edit" id="form">' + FIELDS.map(function (f) {
+      return '<label class="' + (f[2] || "") + '">' + f[1] + '<input name="f_' + f[0] + '" value="' + esc(editing[f[0]]) + '"' + (f[0] === "name" ? " required" : "") + ' autocomplete="off"></label>';
+    }).join("") + '<div class="acts"><button type="submit">Save</button><button type="button" data-cancel>Cancel</button>' + (editing.id ? '<button type="button" class="del" data-del>Delete</button>' : "") + "</div></form>";
+    el("editor").scrollIntoView({ block: "nearest" });
+    el("form").elements.f_name.focus();
+  }
+  function close() { editing = null; el("editor").innerHTML = ""; }
+  el("add").addEventListener("click", function () { edit(null); });
+  el("search").addEventListener("input", function () { if (loaded) render(); });
+  el("editor").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = editing.id ? editing : { id: "c" + Date.now(), sent: false };
+    FIELDS.forEach(function (f) { c[f[0]] = e.target.elements["f_" + f[0]].value.trim(); });
+    if (!c.name) return;
+    if (!editing.id) cards.push(c);
+    close(); render(); save();
+  });
+  el("editor").addEventListener("click", function (e) {
+    if (e.target.hasAttribute("data-cancel")) close();
+    if (e.target.hasAttribute("data-del") && confirm("Delete " + editing.name + " from the list?")) {
+      var id = editing.id; cards = cards.filter(function (c) { return c.id !== id; }); close(); render(); save();
+    }
+  });
+  el("list").addEventListener("click", function (e) {
+    if (e.target.id === "import-btn") return el("import-file").click();
+    var tr = e.target.closest("tr.row"); if (!tr) return;
+    var c = cards.filter(function (x) { return x.id === tr.getAttribute("data-id"); })[0]; if (!c) return;
+    if (e.target.closest("td.sent")) {
+      var box = tr.querySelector("input"); if (e.target !== box) box.checked = !box.checked;
+      c.sent = box.checked; render(); save();
+    } else edit(c);
+  });
+  // One-time import of the file made from the spreadsheet; only offered while the list is empty.
+  el("list").addEventListener("change", function (e) {
+    if (e.target.id !== "import-file" || !e.target.files[0]) return;
+    e.target.files[0].text().then(function (t) {
+      var d = JSON.parse(t);
+      if (!loaded || cards.length || !d || !Array.isArray(d.cards) || !d.cards.length) throw new Error("not an import file");
+      cards = d.cards; render(); save();
+    }).catch(function () { status("That file isn’t the import file.", true); });
+  });
+
   btn.addEventListener("click", function () {
     if (btn.textContent === "Try again") return check();
     if (!(window.google && google.accounts && google.accounts.oauth2)) { msg.textContent = "Google sign-in didn’t load. Check your connection and reload."; return; }
