@@ -111,6 +111,7 @@ body.menu-open .side-menu { transform: none; visibility: visible; transition-del
     #app-content #tab-income { grid-column: 1 / -1; }
     /* Housing | Car, Food | Utilities, Savings | Subscriptions */
     #app-content #tab-income { order: 0; }
+    #app-content #tab-transfers { grid-column: 1 / -1; order: 0; }
     #app-content #tab-housing { order: 1; }
     #app-content #tab-car { order: 2; }
     #app-content #tab-food { order: 3; }
@@ -118,6 +119,20 @@ body.menu-open .side-menu { transform: none; visibility: visible; transition-del
     #app-content #tab-savings { order: 5; }
     #app-content #tab-subscriptions { order: 6; }
   }
+
+  /* per-paycheck transfers */
+  #app-content #tab-transfers { --shc: #7a7a84; --shh: #e4e4e8; }
+  #app-content #tab-transfers .pay-row { display: flex; justify-content: space-between; gap: 12px; }
+  #app-content #tab-transfers .pay-row[hidden] { display: none; }
+  #app-content #tab-transfers .pay-row b { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; }
+  .pay-note { margin: 4px 2px 0; font-size: 12px; color: var(--ink-soft); }
+  #app-content .row[data-pay] { min-width: 0; gap: 8px; }
+  #app-content .row[data-pay] .row-label { flex: 1 1 0; width: auto; min-width: 0; padding-right: 0; }
+  #app-content .row[data-pay] .row-label input.row-name { flex: 1; width: 100%; min-width: 0; }
+  #app-content .row[data-pay] .row-values { flex: 0 0 auto; margin-left: 0; }
+  #app-content .row[data-pay] .value-cell { width: 84px; flex: 0 0 84px; }
+  .pay-acct { flex: 0 0 auto; width: 92px; font: inherit; font-size: 12px; padding: 4px 4px; border-radius: 8px; border: 1px solid var(--paper-line); background: var(--paper); color: var(--ink-soft); }
+  .pay-acct.unset { border-color: var(--gold); color: var(--gold); }
 
   .save-bar { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
   .app-title { font-size: 16px; font-weight: 600; margin: 0; }
@@ -742,6 +757,18 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
     </div>
   </div>
 
+  <div id="tab-transfers" class="tab-panel">
+    <h2 class="card-title">Each paycheck</h2>
+    <div class="page">
+        <div class="row pay-row"><span>Ryan's checking</span><b id="pay-ryan">$0.00</b></div>
+        <div class="row pay-row"><span>Alyssa's checking</span><b id="pay-alyssa">$0.00</b></div>
+        <div class="row pay-row"><span>Shared savings</span><b id="pay-shared">$0.00</b></div>
+        <div class="row pay-row" hidden><span>No account picked yet</span><b id="pay-none">$0.00</b></div>
+        <div class="row pay-row" hidden><span>Left over (not transferred)</span><b id="pay-left">$0.00</b></div>
+      <p class="pay-note">Every two weeks, for both of you together. Pick an account on each expense below.</p>
+    </div>
+  </div>
+
   <div id="tab-housing" class="tab-panel">
     <h2 class="card-title">Housing</h2>
     <div class="page">
@@ -864,6 +891,68 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
   })();
 
   /* ================= Budget app (namespaced) ================= */
+  function payTag(row, key, annual) {
+    row.dataset.pay = key;
+    if (annual) row.dataset.annual = '1';
+  }
+
+  /* ================= per-paycheck transfers ================= */
+  // Both are paid every other week, so each paycheck covers 1/26 of a year of expenses.
+  window.TransfersApp = (function () {
+    const NAMES = { ryan: 'Ryan', alyssa: 'Alyssa', shared: 'Shared' };
+    let accounts = {}; // row key -> 'ryan' | 'alyssa' | 'shared'; missing means the default
+
+    const chosen = key => key in accounts ? accounts[key] : (key.indexOf('savings.') === 0 ? 'shared' : '');
+    const money = n => (n < -0.004 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function addSelect(row) {
+      const select = document.createElement('select');
+      select.className = 'pay-acct';
+      select.setAttribute('aria-label', 'Paid from');
+      [['', 'Account…']].concat(Object.entries(NAMES)).forEach(([value, text]) => select.add(new Option(text, value)));
+      select.addEventListener('change', () => { accounts[row.dataset.pay] = select.value; update(); });
+      row.insertBefore(select, row.querySelector('.row-values'));
+      return select;
+    }
+
+    function update() {
+      const totals = { ryan: 0, alyssa: 0, shared: 0, none: 0 };
+      document.querySelectorAll('#app-content .row[data-pay]').forEach(row => {
+        const select = row.querySelector('.pay-acct') || addSelect(row);
+        const account = chosen(row.dataset.pay);
+        select.value = account;
+        const input = row.querySelector('input[type="number"]');
+        const value = parseFloat(input && input.value) || 0;
+        const perCheck = (row.dataset.annual ? value : value * 12) / 26;
+        select.classList.toggle('unset', !account && value > 0);
+        totals[account || 'none'] += perCheck;
+      });
+      const show = (id, amount) => {
+        const e = document.getElementById('pay-' + id);
+        if (e) e.textContent = money(amount);
+        return e;
+      };
+      show('ryan', totals.ryan);
+      show('alyssa', totals.alyssa);
+      show('shared', totals.shared);
+      const none = show('none', totals.none);
+      if (none) none.closest('.row').hidden = totals.none < 0.005;
+      const income = window.BudgetIncome ? window.BudgetIncome() * 12 / 26 : 0;
+      const left = income - totals.ryan - totals.alyssa - totals.shared - totals.none;
+      const rest = show('left', left);
+      if (rest) {
+        rest.closest('.row').hidden = !income;
+        rest.style.color = left < -0.004 ? 'var(--expense)' : 'var(--income)';
+      }
+    }
+
+    return {
+      update,
+      getState: () => ({ accounts: Object.assign({}, accounts) }),
+      setState: state => { accounts = Object.assign({}, state && state.accounts); update(); }
+    };
+  })();
+
   const BudgetApp = (function () {
     // Locked rows are driven entirely from another tab and can't be typed into here.
     const LOCKED_FIELDS = [
@@ -953,6 +1042,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildCustomRow(rowData) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'other.' + rowData.id, false);
       const label = el('div', 'row-label');
       const labelInput = document.createElement('input');
       labelInput.className = 'row-name';
@@ -1033,6 +1123,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
         set('sum-exp-', (expenseTotal > 0 ? '-' : '') + currency(expenseTotal), 'var(--expense)');
         set('sum-net-', (net < 0 ? '-' : '') + currency(Math.abs(net)), net < 0 ? 'var(--expense)' : 'var(--income)');
       });
+      if (window.TransfersApp) window.TransfersApp.update();
 
       sizeAllCurrencyInputs();
     }
@@ -1079,10 +1170,14 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
       render();
     });
 
-    return { addCustomRow, removeCustomRow, getState, setState, setLockedAmount, setIncomeAmount };
+    function getIncomeAmount() { return incomeAmount; }
+
+    return { addCustomRow, removeCustomRow, getState, setState, setLockedAmount, setIncomeAmount, getIncomeAmount };
   })();
 
   /* ================= Income app (namespaced) ================= */
+  window.BudgetIncome = BudgetApp.getIncomeAmount;
+
   const IncomeApp = (function () {
     let rowCounter = 0;
     const FREQUENCIES = [
@@ -1254,6 +1349,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(field) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'housing.' + field.key, field.annual);
       const label = el('div', 'row-label');
       label.innerHTML = '<span class="field-label">' + field.label + '</span>' +
         (typeof field.hint === 'string' ? '<span class="hint">' + field.hint + '</span>' : '');
@@ -1363,6 +1459,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(field) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'food.' + field.key, field.annual);
       row.appendChild(el('div', 'row-label', '<span class="field-label">' + field.label + '</span>'));
 
       const values = el('div', 'row-values');
@@ -1479,6 +1576,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(field) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'car.' + field.key, field.annual);
       const label = el('div', 'row-label');
       label.innerHTML = '<span class="field-label">' + field.label + '</span>' +
         (typeof field.hint === 'string' ? '<span class="hint">' + field.hint + '</span>' : '');
@@ -1591,6 +1689,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(field) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'utilities.' + field.key, field.annual);
       row.appendChild(el('div', 'row-label', '<span class="field-label">' + field.label + '</span>'));
 
       const values = el('div', 'row-values');
@@ -1698,6 +1797,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(field) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'savings.' + field.key, true);
       const label = el('div', 'row-label');
       label.innerHTML = '<span class="field-label">' + field.label + '</span>' +
         (typeof field.hint === 'string' ? '<span class="hint">' + field.hint + '</span>' : '');
@@ -1811,6 +1911,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     function buildInputRow(rowData) {
       const row = el('div', 'row flex-row');
+      payTag(row, 'sub.' + rowData.id, false);
       const label = el('div', 'row-label');
       const labelInput = document.createElement('input');
       labelInput.className = 'row-name';
@@ -2194,7 +2295,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
   /* ================= combined save / load ================= */
   function collectAllData() {
-    return { scenarios: ScenarioRegistry.getState(), budget: BudgetApp.getState(), income: IncomeApp.getState(), housing: HousingApp.getState(), food: FoodApp.getState(), car: CarApp.getState(), utilities: UtilitiesApp.getState(), savings: SavingsApp.getState(), subscriptions: SubscriptionsApp.getState() };
+    return { transfers: TransfersApp.getState(), scenarios: ScenarioRegistry.getState(), budget: BudgetApp.getState(), income: IncomeApp.getState(), housing: HousingApp.getState(), food: FoodApp.getState(), car: CarApp.getState(), utilities: UtilitiesApp.getState(), savings: SavingsApp.getState(), subscriptions: SubscriptionsApp.getState() };
   }
 
   // All tools share one Drive file (one sign-in, one Google account), each keeping its
@@ -2362,6 +2463,7 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 
     ScenarioRegistry.setState(scenarioState);
 
+    TransfersApp.setState(saved ? saved.transfers : null);
     BudgetApp.setState(saved ? saved.budget : null);
     IncomeApp.setState(incomeState);
     HousingApp.setState(tabData.housing);
