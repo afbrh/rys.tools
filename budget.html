@@ -103,6 +103,12 @@ body.menu-open .side-menu { transform: none; visibility: visible; transition-del
     #app-content .tab-panel .add-row-btn { margin-left: 0; }
   }
 
+  /* Wide screens: Income across the top, the expense sections in two columns. */
+  @media screen and (min-width: 760px) {
+    #app-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+    #app-content #tab-income { grid-column: 1 / -1; }
+  }
+
   .save-bar { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
   .app-title { font-size: 16px; font-weight: 600; margin: 0; }
   .tool-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
