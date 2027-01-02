@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Score Keeper">
+<meta name="theme-color" content="#f4f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141418" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Score Keeper</title>
+<style>
+  :root { --bg:#f4f4f6; --card:#fff; --text:#1c1c22; --line:#dcdce3; --hl:#fff3d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141418; --card:#212128; --text:#f2f2f5; --line:#383842; --hl:#3d3118; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  main { max-width:700px; margin:0 auto; }
+  h1 { text-align:center; font-size:1.2rem; margin:4px 0 10px; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:inherit; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .scroll { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; }
+  th, td { padding:6px 2px; border-bottom:1px solid var(--line); }
+  td + td, th + th { border-left:1px solid var(--line); }
+  .label { display:block; width:100%; border:0; background:none; padding:4px 0 0; font-size:1.5rem; font-weight:700; }
+  .total { font-size:1.25rem; font-weight:600; }
+  .side { font-size:.75rem; opacity:.65; font-weight:400; }
+  tbody td { font-size:1.1rem; }
+  tfoot { font-size:1.25rem; font-weight:700; background:var(--hl); }
+  .wheel { position:relative; height:102px; overflow:hidden; cursor:grab; touch-action:pan-x; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .wheel::before { content:''; position:absolute; left:2px; right:2px; top:34px; height:34px; background:var(--hl); border:2px solid #e59e0b; border-radius:8px; }
+  .wheel div { position:absolute; left:0; right:0; top:34px; height:34px; line-height:32px; font-size:1.3rem; font-weight:600; }
+  .bar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:10px; padding:12px 12px max(12px, env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
+  .bar button { padding:12px 18px; }
+  #end, #start { flex:1; max-width:340px; background:#1d5fd1; border-color:#1d5fd1; color:#fff; font-weight:700; font-size:1.15rem; }
+  .actions { display:flex; justify-content:center; gap:12px; margin:16px 0; flex-wrap:wrap; }
+  .actions button { padding:10px 18px; }
+  [hidden] { display:none !important; }
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); padding:20px; width:min(320px, calc(100% - 32px)); text-align:center; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 10px; font-size:1.2rem; }
+  dialog input { width:100%; padding:10px; font:inherit; font-size:1.1rem; text-align:center; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:inherit; }
+  .danger { background:#c62f35; border-color:#c62f35; color:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Score Keeper</h1>
+  <div class="scroll"><table>
+    <colgroup></colgroup>
+    <thead></thead>
+    <tbody></tbody>
+    <tfoot></tfoot>
+  </table></div>
+  <div class="actions">
+    <button id="add" type="button">+ Add player</button>
+    <button id="finish" type="button">End game</button>
+  </div>
+  <div class="bar">
+    <button id="undo" type="button">Undo</button>
+    <button id="end" type="button">End turn</button>
+    <button id="start" type="button">Start game</button>
+  </div>
+  <dialog id="edit">
+    <form method="dialog">
+      <h2></h2>
+      <input maxlength="20" aria-label="Player name" placeholder="Name, letter or number">
+      <div class="actions">
+        <button value="cancel" type="submit" formnovalidate>Cancel</button>
+        <button value="save" type="submit" id="save">Save</button>
+      </div>
+      <button type="button" id="remove" class="danger">Remove player</button>
+    </form>
+  </dialog>
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2>End the game?</h2>
+      <div id="warning"></div>
+      <div class="actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="ok" class="danger">End game</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script>
+const KEY = 'scorekeeper-v2';
+const $ = s => document.querySelector(s);
+const newId = () => Math.random().toString(36).slice(2, 10);
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+
+// Carries a game over from the earlier plus and minus version
+function migrate() {
+  const old = read('scorekeeper');
+  if (!Array.isArray(old)) {
+    return { players: ['1', '2', '3', '4'].map(name => ({ id: newId(), name })), rounds: [], pending: {} };
+  }
+  const players = old.map(p => ({ id: p.id || newId(), name: p.name, score: p.score }));
+  const snaps = read('scorekeeper-turns') || [];
+  const rounds = [];
+  let before = {};
+  snaps.forEach(snap => {
+    const round = {}, now = {};
+    snap.forEach(p => { round[p.id] = p.score - (before[p.id] || 0); now[p.id] = p.score; });
+    rounds.push(round);
+    before = now;
+  });
+  const rest = {};
+  players.forEach(p => { rest[p.id] = p.score - (before[p.id] || 0); });
+  // Points from an unfinished turn wait on the wheels
+  const pending = snaps.length ? rest : {};
+  if (!snaps.length && players.some(p => p.score)) rounds.push(rest);
+  return { players: players.map(({ id, name }) => ({ id, name })), rounds, pending };
+}
+
+const state = read(KEY) || migrate();
+if (state.playing === undefined) {
+  state.playing = state.rounds.length > 0 || Object.values(state.pending).some(n => n);
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// One character each; a clash gets a second one
+function labels() {
+  const used = new Set();
+  return state.players.map((p, i) => {
+    const auto = /^Player (\d+)$/.exec(p.name);
+    const chars = Array.from((auto ? auto[1] : p.name).toUpperCase().replace(/[^\p{L}\p{N}]/gu, ''));
+    if (!chars.length) chars.push(...String(i + 1));
+    const tries = [chars[0], ...chars.slice(1).map(c => chars[0] + c), ...'23456789'.split('').map(n => chars[0] + n)];
+    const label = tries.find(t => !used.has(t)) || String(i + 1);
+    used.add(label);
+    return label;
+  });
+}
+
+const total = id => state.rounds.reduce((sum, r) => sum + (r[id] || 0), 0);
+const signed = n => n > 0 ? '+' + n : String(n);
+
+const ITEM = 34;
+let wheels = [];
+
+// An endless number wheel: flick up to go higher, down to go below zero
+function makeWheel(player, label) {
+  const el = document.createElement('div');
+  el.className = 'wheel';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'spinbutton');
+  el.setAttribute('aria-label', 'Points this turn for ' + player.name);
+  const items = [-2, -1, 0, 1, 2].map(() => el.appendChild(document.createElement('div')));
+  let pos = state.pending[player.id] || 0;
+  let frame = 0, drag = null;
+
+  function draw() {
+    const mid = Math.round(pos);
+    items.forEach((item, i) => {
+      const n = mid + i - 2;
+      const off = n - pos;
+      item.textContent = signed(n);
+      item.style.transform = 'translateY(' + off * ITEM + 'px) scale(' + Math.max(.6, 1 - Math.abs(off) * .2) + ')';
+      item.style.opacity = Math.max(0, 1 - Math.abs(off) * .55);
+    });
+    el.setAttribute('aria-valuenow', mid);
+    if (state.pending[player.id] !== mid) { state.pending[player.id] = mid; save(); }
+  }
+  const stop = () => cancelAnimationFrame(frame);
+  function glide(target) {
+    stop();
+    const from = pos, start = performance.now();
+    const time = Math.min(1400, 150 + Math.abs(target - from) * 60);
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - start) / time));
+      pos = from + (target - from) * (1 - Math.pow(1 - t, 3));
+      draw();
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  el.onpointerdown = e => {
+    stop();
+    el.setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, last: e.clientY, time: e.timeStamp, speed: 0, moved: false };
+  };
+  el.onpointermove = e => {
+    if (!drag) return;
+    const dy = drag.last - e.clientY, dt = Math.max(1, e.timeStamp - drag.time);
+    drag.speed = .7 * (dy / dt) + .3 * drag.speed;
+    drag.last = e.clientY; drag.time = e.timeStamp;
+    if (Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
+    pos += dy / ITEM;
+    draw();
+  };
+  el.onpointerup = e => {
+    if (!drag) return;
+    let target = pos;
+    if (!drag.moved) {
+      // A tap steps to the number that was tapped
+      target = pos + Math.round((e.clientY - el.getBoundingClientRect().top - el.clientHeight / 2) / ITEM);
+    } else if (e.timeStamp - drag.time < 80) {
+      target = pos + drag.speed * 260 / ITEM;
+    }
+    drag = null;
+    glide(Math.round(target));
+  };
+  el.onpointercancel = () => { drag = null; glide(Math.round(pos)); };
+  el.onwheel = e => { e.preventDefault(); stop(); pos = Math.round(pos) + Math.sign(e.deltaY); draw(); };
+  el.onkeydown = e => {
+    const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (d) { e.preventDefault(); stop(); pos = Math.round(pos) + d; draw(); }
+  };
+  draw();
+  wheels.push({ stop });
+  return el;
+}
+
+function row(parent, first, cells) {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.className = 'side';
+  th.textContent = first;
+  tr.append(th);
+  cells.forEach(c => {
+    const td = document.createElement('td');
+    td.append(c);
+    tr.append(td);
+  });
+  parent.append(tr);
+  return tr;
+}
+
+function render() {
+  wheels.forEach(w => w.stop());
+  wheels = [];
+  const names = labels();
+  const head = $('thead'), body = $('tbody'), foot = $('tfoot');
+  head.textContent = body.textContent = foot.textContent = '';
+  $('table').style.minWidth = 40 + state.players.length * 54 + 'px';
+  $('colgroup').innerHTML = '<col style="width:40px">' + '<col>'.repeat(state.players.length);
+  row(head, '', state.players.map((p, i) => {
+    const box = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'label';
+    button.textContent = names[i];
+    button.setAttribute('aria-label', 'Edit ' + p.name);
+    button.onclick = () => openPlayer(p);
+    const sum = document.createElement('div');
+    sum.className = 'total';
+    sum.textContent = total(p.id);
+    box.append(button, sum);
+    return box;
+  }));
+  if (state.playing) {
+    row(head, 'Turn ' + (state.rounds.length + 1), state.players.map((p, i) => makeWheel(p, names[i])));
+  }
+  state.rounds.forEach((r, n) => row(body, n + 1, state.players.map(p => p.id in r ? String(r[p.id]) : '–')));
+  row(foot, 'Total', state.players.map(p => String(total(p.id))));
+  $('#undo').disabled = !state.rounds.length;
+  $('#undo').hidden = $('#end').hidden = $('#finish').hidden = !state.playing;
+  $('#start').hidden = $('#add').hidden = state.playing;
+  $('#start').disabled = !state.players.length;
+}
+
+$('#end').onclick = () => {
+  const round = {};
+  state.players.forEach(p => { round[p.id] = state.pending[p.id] || 0; });
+  state.rounds.push(round);
+  state.pending = {};
+  save();
+  render();
+};
+// Takes back the last turn and puts its points on the wheels again
+$('#undo').onclick = () => {
+  const round = state.rounds.pop();
+  if (round) state.pending = round;
+  save();
+  render();
+};
+// Starting clears the last game's scores
+$('#start').onclick = () => {
+  state.playing = true;
+  state.rounds = [];
+  state.pending = {};
+  save();
+  render();
+};
+// Ending keeps the final scores on screen until the next game starts
+$('#finish').onclick = () => {
+  $('#warning').textContent = Object.values(state.pending).some(n => n)
+    ? 'Points still on the wheels will not count. To keep them, cancel and tap End turn first.'
+    : 'Final scores stay on screen until you start the next game.';
+  $('#confirm').returnValue = '';
+  $('#confirm').showModal();
+};
+$('#confirm').onclose = () => {
+  if ($('#confirm').returnValue !== 'ok') return;
+  state.playing = false;
+  state.pending = {};
+  save();
+  render();
+};
+
+const edit = $('#edit'), input = edit.querySelector('input'), remove = $('#remove');
+let editing = null, armed = false;
+function openPlayer(p) {
+  editing = p;
+  armed = false;
+  edit.returnValue = '';
+  edit.querySelector('h2').textContent = p ? 'Edit player' : 'New player';
+  input.value = p ? p.name : '';
+  remove.textContent = 'Remove player';
+  // Players can only be added or removed between games
+  remove.hidden = !p || state.playing;
+  edit.showModal();
+  input.focus();
+}
+$('#add').onclick = () => { if (!state.playing) openPlayer(null); };
+edit.querySelector('form').onsubmit = e => {
+  if (e.submitter.value !== 'save') return;
+  const name = input.value.trim();
+  if (!name) return;
+  if (editing) editing.name = name;
+  else state.players.push({ id: newId(), name });
+  save();
+  render();
+};
+// Enter saves instead of pressing Cancel, the first button
+input.onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); edit.querySelector('form').requestSubmit($('#save')); }
+};
+remove.onclick = () => {
+  if (!armed) { armed = true; remove.textContent = 'Tap again to remove'; return; }
+  state.players = state.players.filter(p => p !== editing);
+  delete state.pending[editing.id];
+  save();
+  edit.close();
+  render();
+};
+
+save();
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
