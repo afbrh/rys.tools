@@ -29,7 +29,6 @@
   th, td { padding:6px 2px; border-bottom:1px solid var(--line); }
   td + td, th + th { border-left:1px solid var(--line); }
   .label { display:block; width:100%; border:0; background:none; padding:4px 0 0; font-size:1.5rem; font-weight:700; }
-  .side { font-size:.75rem; opacity:.65; font-weight:400; }
   tbody td { font-size:1.1rem; }
   tfoot { font-size:1.25rem; font-weight:700; background:var(--hl); }
   .wheel { position:relative; height:102px; overflow:hidden; cursor:grab; touch-action:pan-x; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
@@ -224,12 +223,8 @@ function makeWheel(player, label) {
   return el;
 }
 
-function row(parent, first, cells) {
+function row(parent, cells) {
   const tr = document.createElement('tr');
-  const th = document.createElement('th');
-  th.className = 'side';
-  th.textContent = first;
-  tr.append(th);
   cells.forEach(c => {
     const td = document.createElement('td');
     td.append(c);
@@ -245,9 +240,9 @@ function render() {
   const names = labels();
   const head = $('thead'), body = $('tbody'), foot = $('tfoot');
   head.textContent = body.textContent = foot.textContent = '';
-  $('table').style.minWidth = 40 + state.players.length * 54 + 'px';
-  $('colgroup').innerHTML = '<col style="width:40px">' + '<col>'.repeat(state.players.length);
-  row(head, '', state.players.map((p, i) => {
+  $('table').style.minWidth = state.players.length * 54 + 'px';
+  $('colgroup').innerHTML = '<col>'.repeat(state.players.length);
+  row(head, state.players.map((p, i) => {
     const box = document.createElement('div');
     const button = document.createElement('button');
     button.type = 'button';
@@ -259,10 +254,10 @@ function render() {
     return box;
   }));
   if (state.playing) {
-    row(head, 'Turn ' + (state.rounds.length + 1), state.players.map((p, i) => makeWheel(p, names[i])));
+    row(head, state.players.map((p, i) => makeWheel(p, names[i])));
   }
-  state.rounds.forEach((r, n) => row(body, n + 1, state.players.map(p => p.id in r ? String(r[p.id]) : '–')));
-  row(foot, 'Total', state.players.map(p => String(total(p.id))));
+  state.rounds.forEach((r, n) => row(body, state.players.map(p => p.id in r ? String(r[p.id]) : '–')));
+  row(foot, state.players.map(p => String(total(p.id))));
   $('#undo').disabled = !state.rounds.length;
   $('#undo').hidden = $('#end').hidden = $('#finish').hidden = !state.playing;
   $('#start').hidden = $('#add').hidden = state.playing;
