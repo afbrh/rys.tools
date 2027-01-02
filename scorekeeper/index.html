@@ -25,7 +25,6 @@
   th, td { padding:6px 2px; border-bottom:1px solid var(--line); }
   td + td, th + th { border-left:1px solid var(--line); }
   .label { display:block; width:100%; border:0; background:none; padding:4px 0 0; font-size:1.5rem; font-weight:700; }
-  .total { font-size:1.25rem; font-weight:600; }
   .side { font-size:.75rem; opacity:.65; font-weight:400; }
   tbody td { font-size:1.1rem; }
   tfoot { font-size:1.25rem; font-weight:700; background:var(--hl); }
@@ -33,7 +32,7 @@
   .wheel::before { content:''; position:absolute; left:2px; right:2px; top:34px; height:34px; background:var(--hl); border:2px solid #e59e0b; border-radius:8px; }
   .wheel div { position:absolute; left:0; right:0; top:34px; height:34px; line-height:32px; font-size:1.3rem; font-weight:600; }
   .bar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:10px; padding:12px 12px max(12px, env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
-  .bar button { padding:12px 18px; }
+  .bar button { padding:12px 18px; white-space:nowrap; }
   #end, #start { flex:1; max-width:340px; background:#1d5fd1; border-color:#1d5fd1; color:#fff; font-weight:700; font-size:1.15rem; }
   .actions { display:flex; justify-content:center; gap:12px; margin:16px 0; flex-wrap:wrap; }
   .actions button { padding:10px 18px; }
@@ -56,11 +55,11 @@
   </table></div>
   <div class="actions">
     <button id="add" type="button">+ Add player</button>
-    <button id="finish" type="button">End game</button>
   </div>
   <div class="bar">
     <button id="undo" type="button">Undo</button>
     <button id="end" type="button">End turn</button>
+    <button id="finish" type="button">End game</button>
     <button id="start" type="button">Start game</button>
   </div>
   <dialog id="edit">
@@ -248,10 +247,7 @@ function render() {
     button.textContent = names[i];
     button.setAttribute('aria-label', 'Edit ' + p.name);
     button.onclick = () => openPlayer(p);
-    const sum = document.createElement('div');
-    sum.className = 'total';
-    sum.textContent = total(p.id);
-    box.append(button, sum);
+    box.append(button);
     return box;
   }));
   if (state.playing) {
