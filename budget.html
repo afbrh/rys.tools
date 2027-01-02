@@ -702,6 +702,12 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
 .side-signout{position:absolute;left:14px;right:14px;bottom:18px;background:none;border:0;padding:8px 0;text-align:left;font:inherit;font-size:13px;color:#c0392b;opacity:.85;cursor:pointer}
 .side-signout:hover{opacity:1;text-decoration:underline}
 </style>
+<style>
+.side-more summary{list-style:none;cursor:pointer;width:44px;padding:2px 12px 6px;color:var(--ink-soft);font-size:18px;letter-spacing:1px;border-radius:8px;-webkit-user-select:none;user-select:none}
+.side-more summary::-webkit-details-marker{display:none}
+.side-more summary:hover{color:inherit}
+.side-more a.side-link{display:block;font-size:13px}
+</style>
 </head>
 <body class="locked">
 <div id="splash"><p id="splash-msg">Sign in to continue.</p><button type="button" id="splash-btn">Sign in with Google</button><small id="splash-fine">Ry's Tools &middot; <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a></small></div>
@@ -713,6 +719,10 @@ body.locked #splash{display:flex;min-height:100vh;flex-direction:column;align-it
   <a class="side-link" href="seasonal.html">Seasonal</a>
   <a class="side-link" href="maintenance.html" id="side-maint-link" hidden>Maintenance</a>
   <a class="side-link" href="cards.html">Christmas Cards</a>
+  <details class="side-more">
+    <summary aria-label="More apps">…</summary>
+    <a class="side-link" href="scorekeeper/">Score Keeper</a>
+  </details>
   <button type="button" class="side-signout" id="side-signout">Sign out</button>
 </nav>
 <script id="saved-data" type="application/json"></script>

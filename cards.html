@@ -92,6 +92,12 @@
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>try{localStorage.setItem("rys_last_app","cards")}catch(e){}</script>
+<style>
+.side-more summary{list-style:none;cursor:pointer;width:44px;padding:2px 12px 6px;color:var(--ink-soft);font-size:18px;letter-spacing:1px;border-radius:8px;-webkit-user-select:none;user-select:none}
+.side-more summary::-webkit-details-marker{display:none}
+.side-more summary:hover{color:inherit}
+.side-more a.side-link{display:block;font-size:13px}
+</style>
 </head>
 <body class="locked">
 <div id="splash"><p id="splash-msg">Sign in to continue.</p><button type="button" id="splash-btn">Sign in with Google</button><small>Ry's Tools &middot; <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a></small></div>
@@ -103,6 +109,10 @@
   <a class="side-link" href="seasonal.html">Seasonal</a>
   <a class="side-link" href="maintenance.html">Maintenance</a>
   <a class="side-link" href="cards.html" aria-current="page">Christmas Cards</a>
+  <details class="side-more">
+    <summary aria-label="More apps">…</summary>
+    <a class="side-link" href="scorekeeper/">Score Keeper</a>
+  </details>
   <button type="button" class="side-signout" id="side-signout">Sign out</button>
 </nav>
 <header><div class="wrap">
