@@ -4,5 +4,5 @@
   var name = names[new Date().getMonth()];
   if (!name) return;
   var icon = document.querySelector('link[rel="icon"]');
-  if (icon) icon.href = "logo-" + name + ".png";
+  if (icon) icon.href = icon.getAttribute("href").replace("logo.png", "logo-" + name + ".png");
 })();
